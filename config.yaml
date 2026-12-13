@@ -32,6 +32,30 @@ genres:
     slug: ladies
     name: "レディースファッション"
 
+# ペルソナB：レディースファッションの悩み別ページ（キーワード検索）
+worries:
+  - slug: taikei
+    keyword: "体型カバー"
+    label: "体型カバー"
+  - slug: ookii
+    keyword: "大きいサイズ"
+    label: "大きいサイズ"
+  - slug: 40dai
+    keyword: "40代"
+    label: "40代向け"
+  - slug: 30dai
+    keyword: "30代"
+    label: "30代向け"
+
+# ペルソナA：「あと1店舗」ページで日持ちしない食品を外す語
+perishable_words: ["冷凍", "冷蔵", "クール便", "要冷蔵", "生鮮", "刺身", "生食", "鮮魚", "精肉"]
+
+# セール期間（日本時間）。決まったら追記する。開催中はバナーとカウントダウンを表示
+sales: []
+#  - name: "お買い物マラソン"
+#    start: "2027-01-09T20:00"
+#    end: "2027-01-16T01:59"
+
 picks:
   high_rate_min: 8.0       # 高料率ピックアップの下限（%）
   review_min: 4.0          # レビュー平均の下限
