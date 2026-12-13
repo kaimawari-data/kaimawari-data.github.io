@@ -67,7 +67,9 @@ def analyse(hist):
             ranks = [rank_hist.get(c, {}).get(d) for d in days]
             prices = price_hist.get(c, [it["itemPrice"]])
             p = prev.get(c)
-            rows.append(dict(it,
+            usual = sorted(prices)[len(prices) // 2]  # 記録期間の中央値＝ふだんの価格
+            off = round((usual - it["itemPrice"]) / usual * 100) if usual and len(prices) >= 3 else 0
+            rows.append(dict(it, usual=usual, off_pct=off if off >= 5 else 0,
                              delta=None if p is None else p - it["rank"],
                              is_new=p is None and len(hist) > 1,
                              days_in=sum(1 for r in ranks if r),
@@ -83,6 +85,27 @@ def analyse(hist):
               if (x.get("reviewAverage") or 0) >= p["review_min"]][:12]
         result[s] = {"genre": g, "rows": rows, "picks": hi, "pokkiri": pk}
     return result
+
+
+def shelf_stable(items):
+    """ペルソナA用：冷凍・冷蔵などを外した常温・日持ち商品。"""
+    bad = CFG.get("perishable_words", [])
+    return [x for x in items if not any(w in (x.get("itemName") or "") for w in bad)]
+
+
+def sale_state(now):
+    """開催中のセール、または7日以内に始まるセールを返す。"""
+    fmt = "%Y-%m-%dT%H:%M"
+    for s in CFG.get("sales") or []:
+        st = dt.datetime.strptime(s["start"], fmt)
+        en = dt.datetime.strptime(s["end"], fmt)
+        if st <= now <= en:
+            return {"name": s["name"], "live": True, "end": s["end"],
+                    "end_label": en.strftime("%-m/%-d %H:%M")}
+        if now < st <= now + dt.timedelta(days=7):
+            return {"name": s["name"], "live": False, "start": s["start"],
+                    "start_label": st.strftime("%-m/%-d %H:%M")}
+    return None
 
 
 CSS = """
@@ -106,6 +129,10 @@ td.rk{font-weight:700;font-size:16px;width:36px;text-align:center}
 .up{color:var(--up)}.down{color:var(--down)}.new{color:#fff;background:var(--up);border-radius:4px;padding:0 4px;font-size:10px}
 .low{color:#fff;background:var(--ok);border-radius:4px;padding:0 4px;font-size:10px}
 .spark polyline{fill:none;stroke:var(--acc);stroke-width:1.5}
+.off{color:#fff;background:var(--acc);border-radius:4px;padding:0 4px;font-size:10px}
+.sale{background:var(--acc);color:#fff;text-align:center;padding:10px 16px;font-size:14px;font-weight:700}
+.sale small{display:block;font-weight:400;font-size:12px}
+.lead{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13px}
 footer{font-size:12px;color:var(--sub);padding:32px 16px}
 @media(max-width:600px){.hide-sm{display:none}}
 """
@@ -115,9 +142,13 @@ BASE = """<!doctype html><html lang="ja"><head><meta charset="utf-8">
 <title>{{ title }}｜{{ site.title }}</title><meta name="description" content="{{ desc }}">
 <link rel="canonical" href="{{ site.base_url }}{{ path }}"><style>{{ css }}</style></head><body>
 <div class="pr">本ページはプロモーション（楽天アフィリエイト）を含みます。リンク経由の購入で運営者に報酬が入ることがあります。</div>
+{% if sale %}{% if sale.live %}<div class="sale">{{ sale.name }} 開催中！<span id="cd"></span>
+<small>{{ sale.end_label }}まで。1ショップ1,000円以上で1店舗にカウント</small></div>
+<script>(function(){var e=new Date("{{ sale.end }}:00+09:00"),o=document.getElementById("cd");function t(){var s=Math.max(0,(e-new Date())/1e3|0);o.textContent=" 終了まであと"+(s/3600|0)+"時間"+((s%3600)/60|0)+"分"}t();setInterval(t,3e4)})();</script>
+{% else %}<div class="sale">{{ sale.start_label }}から {{ sale.name }}<small>今のうちに「あと1店舗」候補をチェック</small></div>{% endif %}{% endif %}
 <header><h1><a href="{{ root }}index.html">{{ site.title }}</a></h1><p>{{ site.tagline }}</p>
-<nav>{% for g in genres %}<a href="{{ root }}genre/{{ g.slug }}.html">{{ g.name }}</a>{% endfor %}
-<a href="{{ root }}pokkiri.html">1000円ポッキリ</a></nav></header>
+<nav><a href="{{ root }}pokkiri.html">あと1店舗（1000円）</a>{% for w in worries %}<a href="{{ root }}genre/ladies-{{ w.slug }}.html">{{ w.label }}服</a>{% endfor %}
+{% for g in genres %}<a href="{{ root }}genre/{{ g.slug }}.html">{{ g.name }}</a>{% endfor %}</nav></header>
 <main>{% block body %}{% endblock %}</main>
 <footer>データ更新：{{ updated }}（楽天市場ランキング・商品検索APIより毎日自動取得）<br>
 価格・在庫・送料は変わることがあります。購入前に必ず楽天市場の商品ページでご確認ください。<br>
@@ -126,40 +157,51 @@ BASE = """<!doctype html><html lang="ja"><head><meta charset="utf-8">
 MACROS = """{% macro card(it) %}<div class="card">
 {% if it.image %}<img src="{{ it.image }}?_ex=200x200" alt="" loading="lazy">{% endif %}
 <span class="nm">{{ it.itemName }}</span><span class="price">{{ "{:,}".format(it.itemPrice) }}円{% if it.postageFlag == 0 %}・送料込{% endif %}</span>
+{% if it.off_pct %}<span><span class="off">ふだんより{{ it.off_pct }}%安い</span></span>{% endif %}
 <span class="shop">{{ it.shopName }}{% if it.reviewAverage %}｜★{{ it.reviewAverage }}（{{ "{:,}".format(it.reviewCount) }}件）{% endif %}</span>
 <a class="btn" href="{{ it.affiliateUrl or it.itemUrl }}" rel="sponsored nofollow noopener" target="_blank">楽天で見る</a></div>{% endmacro %}"""
 
 INDEX = MACROS + """{% extends "base" %}{% block body %}
-<p class="note">楽天市場の{{ genres|length }}ジャンルのランキングを毎日記録しています。お買い物マラソンやスーパーSALEの前に、「今いくらか」「最近順位を上げているのはどれか」を確認するのに使えます。</p>
+<p class="lead">楽天市場の{{ genres|length }}ジャンルのランキングと価格を毎日記録しています。お買い物マラソンやスーパーSALEの前に、「ふだんより安いか」「あと1店舗を何で埋めるか」をすぐ確認できます。</p>
+<h2>あと1店舗に！1000円ポッキリ（常温・日持ち）</h2><p class="note">送料無料・税込1,100円以下・レビュー平均4.0以上。冷凍・冷蔵品は除いています。</p>
+<div class="cards">{% for it in pokkiri %}{{ card(it) }}{% endfor %}</div>
+<p><a href="pokkiri.html">「あと1店舗」候補をもっと見る →</a></p>
+<h2>ふだんより安くなっている商品</h2><p class="note">ランキング入り商品のうち、記録期間のふだんの価格（中央値）より5%以上安いもの</p>
+<div class="cards">{% for it in lows %}{{ card(it) }}{% else %}<p class="note">本日は該当なし</p>{% endfor %}</div>
 <h2>順位が急上昇した商品</h2><p class="note">前日から10位以上順位を上げた商品</p>
 <div class="cards">{% for it in risers %}{{ card(it) }}{% else %}<p class="note">本日は該当なし</p>{% endfor %}</div>
-<h2>この30日で一番安い商品</h2><p class="note">ランキング入りしている商品のうち、記録期間中の最安値になっているもの</p>
-<div class="cards">{% for it in lows %}{{ card(it) }}{% else %}<p class="note">本日は該当なし</p>{% endfor %}</div>
-<h2>買いまわり向け 1000円ポッキリ</h2><p class="note">税込1,100円以下・送料無料・レビュー平均4.0以上（各ジャンル上位）</p>
-<div class="cards">{% for it in pokkiri %}{{ card(it) }}{% endfor %}</div>
-<p><a href="pokkiri.html">1000円ポッキリをもっと見る →</a></p>
+{% if worries %}<h2>悩み別レディース服ランキング</h2><p class="note">{% for w in worries %}<a href="genre/ladies-{{ w.slug }}.html">{{ w.label }}</a>{% if not loop.last %}｜{% endif %}{% endfor %}</p>{% endif %}
 <h2>PR ショップ注目アイテム</h2><p class="note">レビュー平均4.0以上で、ショップが紹介に力を入れている商品です。</p>
 <div class="cards">{% for it in picks %}{{ card(it) }}{% endfor %}</div>
 {% endblock %}"""
 
 GENRE = MACROS + """{% extends "base" %}{% block body %}
-<h2>{{ g.name }} ランキング（{{ today }}）</h2>
-<p class="note">楽天市場の{{ g.name }}ジャンル上位30件。前日比・ランクイン日数・順位推移（直近{{ ndays }}日）付き。</p>
+<h2>楽天{{ g.name }}ランキング（{{ today }}更新）</h2>
+<p class="note">楽天市場の{{ g.name }}ジャンル上位30件。前日比・ランクイン日数・順位推移（直近{{ ndays }}日）と、ふだんの価格との比較付き。</p>
 <table><tr><th>順位</th><th>商品</th><th class="hide-sm">推移</th><th>価格</th></tr>
 {% for r in rows %}<tr><td class="rk">{{ r.rank }}<br>
 {% if r.is_new %}<span class="new">NEW</span>{% elif r.delta and r.delta > 0 %}<span class="up">↑{{ r.delta }}</span>{% elif r.delta and r.delta < 0 %}<span class="down">↓{{ -r.delta }}</span>{% else %}<span class="note">→</span>{% endif %}</td>
 <td><a href="{{ r.affiliateUrl or r.itemUrl }}" rel="sponsored nofollow noopener" target="_blank">{{ r.itemName }}</a><br>
-<span class="shop">{{ r.shopName }}｜ランクイン{{ r.days_in }}日{% if r.reviewAverage %}｜★{{ r.reviewAverage }}{% endif %}</span></td>
+<span class="shop">{{ r.shopName }}｜ランクイン{{ r.days_in }}日{% if r.reviewAverage %}｜★{{ r.reviewAverage }}（{{ "{:,}".format(r.reviewCount) }}件）{% endif %}</span></td>
 <td class="hide-sm">{{ r.spark|safe }}</td>
-<td><b>{{ "{:,}".format(r.itemPrice) }}円</b>{% if r.is_low %}<br><span class="low">期間最安</span>{% endif %}
-{% if r.high > r.low %}<br><span class="note">{{ "{:,}".format(r.low) }}〜{{ "{:,}".format(r.high) }}円</span>{% endif %}</td></tr>{% endfor %}</table>
+<td><b>{{ "{:,}".format(r.itemPrice) }}円</b>{% if r.off_pct %}<br><span class="off">ふだんより{{ r.off_pct }}%安い</span>{% elif r.is_low %}<br><span class="low">期間最安</span>{% endif %}
+{% if r.high > r.low %}<br><span class="note">ふだん{{ "{:,}".format(r.usual) }}円</span>{% endif %}</td></tr>{% endfor %}</table>
 {% if picks %}<h2>PR {{ g.name }}のショップ注目アイテム</h2><div class="cards">{% for it in picks %}{{ card(it) }}{% endfor %}</div>{% endif %}
 {% endblock %}"""
 
 POKKIRI = MACROS + """{% extends "base" %}{% block body %}
-<h2>1000円ポッキリ・送料無料（{{ today }}）</h2>
-<p class="note">お買い物マラソンなどの買いまわりで店舗数を増やしたいときに。税込1,100円以下・送料無料・レビュー平均4.0以上の商品を、ジャンル別にレビュー件数順で並べています。</p>
-{% for s in sections %}{% if s.pokkiri %}<h2>{{ s.genre.name }}</h2><div class="cards">{% for it in s.pokkiri %}{{ card(it) }}{% endfor %}</div>{% endif %}{% endfor %}
+<h2>あと1店舗に使える1000円ポッキリ（{{ today }}更新）</h2>
+<p class="lead">お買い物マラソン・スーパーSALEの買いまわりは、1ショップで税込1,000円以上買うと1店舗にカウントされます。「欲しい物は買ったけど、あと1〜2店舗足りない」ときに、ムダになりにくい常温・日持ちする食品と日用品だけを集めました。送料無料・税込1,100円以下・レビュー平均4.0以上が条件です。</p>
+{% for sec in sections %}{% if sec.goods %}<h2>{{ sec.title }}</h2><p class="note">{{ sec.note }}</p><div class="cards">{% for it in sec.goods %}{{ card(it) }}{% endfor %}</div>{% endif %}{% endfor %}
+{% endblock %}"""
+
+WORRY = MACROS + """{% extends "base" %}{% block body %}
+<h2>楽天「{{ w.keyword }}」レディース服 人気ランキング（{{ today }}更新）</h2>
+<p class="lead">楽天市場のレディースファッションから「{{ w.keyword }}」の商品を、レビュー件数の多い順に並べています。お店で試着する時間がないときは、サイズ感についてのレビューが多い商品が失敗しにくいです。</p>
+<div class="cards">{% for it in items %}{{ card(it) }}{% else %}<p class="note">本日のデータはありません</p>{% endfor %}</div>
+{% if picks %}<h2>PR ショップ注目アイテム（{{ w.label }}）</h2><p class="note">ショップが紹介に力を入れている商品のうち、レビュー平均4.0以上のもの</p>
+<div class="cards">{% for it in picks %}{{ card(it) }}{% endfor %}</div>{% endif %}
+<p class="note">ほかの悩み：{% for o in worries %}{% if o.slug != w.slug %}<a href="ladies-{{ o.slug }}.html">{{ o.label }}</a> {% endif %}{% endfor %}</p>
 {% endblock %}"""
 
 ABOUT = """{% extends "base" %}{% block body %}
@@ -179,10 +221,13 @@ def main():
         raise SystemExit("data/history にデータがありません")
     today = hist[-1][0]
     data = analyse(hist)
-    env = Environment(loader=DictLoader({"base": BASE, "index": INDEX, "genre": GENRE,
+    worries_data = hist[-1][1].get("_worries", {})
+    worries = [w for w in CFG.get("worries", []) if w["slug"] in worries_data]
+    now = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).replace(tzinfo=None)
+    env = Environment(loader=DictLoader({"base": BASE, "index": INDEX, "genre": GENRE, "worry": WORRY,
                                          "pokkiri": POKKIRI, "about": ABOUT}), autoescape=True)
-    common = dict(site=CFG["site"], genres=CFG["genres"], css=CSS,
-                  updated=today, today=today, ndays=len(hist))
+    common = dict(site=CFG["site"], genres=CFG["genres"], worries=worries, css=CSS,
+                  sale=sale_state(now), updated=today, today=today, ndays=len(hist))
     if OUT.exists():
         shutil.rmtree(OUT)
     (OUT / "genre").mkdir(parents=True)
@@ -191,32 +236,54 @@ def main():
         (OUT / path).write_text(env.get_template(tpl).render(
             **common, path=path, root=root, title=title, desc=desc, **kw), encoding="utf-8")
 
+    p = CFG["picks"]
     all_rows = [r for s in data.values() for r in s["rows"]]
     risers = sorted([r for r in all_rows if (r["delta"] or 0) >= 10], key=lambda r: -r["delta"])[:8]
-    lows = [r for r in all_rows if r["is_low"]][:8]
-    pk = [it for s in data.values() for it in s["pokkiri"][:2]][:10]
+    lows = sorted([r for r in all_rows if r["off_pct"]], key=lambda r: -r["off_pct"])[:8]
+
+    def pk(slugs, n):
+        items = [it for sl in slugs if sl in data for it in data[sl]["pokkiri"]]
+        items = sorted(shelf_stable(items), key=lambda x: -(x.get("reviewCount") or 0))
+        return items[:n]
+
     picks = sorted([it for s in data.values() for it in s["picks"]],
                    key=lambda x: -(x.get("reviewCount") or 0))[:8]
-    render("index", "index.html", "", "楽天ランキングの順位・価格推移", CFG["site"]["tagline"],
-           risers=risers, lows=lows, pokkiri=pk, picks=picks)
+    render("index", "index.html", "", "楽天ランキングの順位・価格推移｜お買い物マラソン前の下調べに",
+           "楽天市場のランキングと価格を毎日記録。ふだんより安い商品、あと1店舗に使える1000円ポッキリ、悩み別レディース服ランキング。",
+           risers=risers, lows=lows, pokkiri=pk(["food", "sweets", "drink", "daily"], 8), picks=picks)
     for s in data.values():
         g = s["genre"]
-        render("genre", f"genre/{g['slug']}.html", "../", f"{g['name']}ランキング 順位・価格推移",
-               f"楽天市場{g['name']}ランキングの順位推移と価格の変化を毎日記録。",
+        render("genre", f"genre/{g['slug']}.html", "../", f"楽天{g['name']}ランキング 毎日更新｜順位推移とふだんの価格",
+               f"楽天市場{g['name']}ランキングを毎日記録。前日比・順位推移と、ふだんより安くなっている商品がわかります。",
                g=g, rows=s["rows"], picks=s["picks"])
-    render("pokkiri", "pokkiri.html", "", "1000円ポッキリ 送料無料まとめ",
-           "楽天お買い物マラソンの買いまわりに使える1000円ポッキリ・送料無料商品。",
-           sections=list(data.values()))
+    sections = [
+        {"title": "常温・日持ちグルメ", "note": "麺・おやつ・レトルトなど、ストックしておけるもの", "goods": pk(["food", "sweets"], 16)},
+        {"title": "飲み物ストック", "note": "水・お茶・コーヒーなど", "goods": pk(["drink"], 8)},
+        {"title": "日用品ストック", "note": "消耗品は買いまわりの定番", "goods": pk(["daily"], 12)},
+        {"title": "コスメ・美容", "note": "お試しサイズや消耗品", "goods": pk(["beauty"], 8)},
+    ]
+    render("pokkiri", "pokkiri.html", "", "お買い物マラソン あと1店舗に！1000円ポッキリ送料無料｜常温・日持ちグルメと日用品",
+           "楽天の買いまわりで「あと1店舗」を埋める1000円ポッキリ・送料無料商品。冷凍・冷蔵を除いた常温・日持ち食品と日用品をレビュー順に。",
+           sections=sections)
+    for w in worries:
+        items = worries_data.get(w["slug"], [])
+        wp = [x for x in items if (x.get("affiliateRate") or 0) >= p["high_rate_min"]
+              and (x.get("reviewAverage") or 0) >= p["review_min"]][:6]
+        render("worry", f"genre/ladies-{w['slug']}.html", "../",
+               f"楽天 {w['keyword']} レディース服 人気ランキング｜レビュー件数順・毎日更新",
+               f"楽天市場の{w['keyword']}レディースファッションを、レビュー件数の多い順に毎日更新。サイズ感で失敗しにくい人気服がわかります。",
+               w=w, items=items[:20], picks=wp)
     render("about", "about.html", "", "このサイトについて・広告表記", "運営方針と広告表記")
 
-    urls = ["index.html", "pokkiri.html", "about.html"] + [f"genre/{g['slug']}.html" for g in CFG["genres"]]
+    urls = (["index.html", "pokkiri.html", "about.html"] + [f"genre/{g['slug']}.html" for g in CFG["genres"]]
+            + [f"genre/ladies-{w['slug']}.html" for w in worries])
     (OUT / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
         + "".join(f"<url><loc>{html.escape(CFG['site']['base_url'] + u)}</loc><lastmod>{today}</lastmod></url>" for u in urls)
         + "</urlset>", encoding="utf-8")
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {CFG['site']['base_url']}sitemap.xml\n")
     (OUT / ".nojekyll").write_text("")
-    print(f"built {today}: {len(all_rows)} rows, risers={len(risers)}, lows={len(lows)}")
+    print(f"built {today}: {len(all_rows)} rows, risers={len(risers)}, lows={len(lows)}, worries={len(worries)}, sale={common['sale']}")
 
 
 if __name__ == "__main__":
