@@ -1,0 +1,48 @@
+name: daily-update
+on:
+  schedule:
+    - cron: "17 21 * * *"   # 毎日 6:17 JST
+  workflow_dispatch: {}
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml jinja2
+      - name: Fetch Rakuten data
+        id: fetch
+        env:
+          RAKUTEN_APP_ID: ${{ secrets.RAKUTEN_APP_ID }}
+          RAKUTEN_ACCESS_KEY: ${{ secrets.RAKUTEN_ACCESS_KEY }}
+          RAKUTEN_AFFILIATE_ID: ${{ secrets.RAKUTEN_AFFILIATE_ID }}
+        run: |
+          if [ -z "$RAKUTEN_APP_ID" ] || [ -z "$RAKUTEN_ACCESS_KEY" ]; then
+            echo "APIキー未設定のためスキップ"; echo "ready=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          python scripts/fetch.py
+          echo "ready=yes" >> "$GITHUB_OUTPUT"
+      - if: steps.fetch.outputs.ready == 'yes'
+        run: python scripts/build.py
+      - name: Save history
+        if: steps.fetch.outputs.ready == 'yes'
+        run: |
+          git config user.name "bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add data/history
+          git commit -m "data $(date +%F)" || true
+          git push
+      - if: steps.fetch.outputs.ready == 'yes'
+        uses: actions/configure-pages@v5
+      - if: steps.fetch.outputs.ready == 'yes'
+        uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - if: steps.fetch.outputs.ready == 'yes'
+        uses: actions/deploy-pages@v4
