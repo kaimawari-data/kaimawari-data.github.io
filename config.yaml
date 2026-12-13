@@ -1,0 +1,36 @@
+# サイト全体の設定。ここを書き換えれば扱うジャンルや条件が変わります。
+site:
+  title: "買いまわりデータ帳"
+  tagline: "楽天ランキングの順位と価格を毎日記録。セール前の下調べに。"
+  # GitHub Pages のURL（GitHubユーザー名が決まったら書き換え）
+  base_url: "https://kaimawari-data.github.io/"
+
+api:
+  # 2026年の仕様変更後のエンドポイント（版の日付は公式ドキュメントで要確認）
+  ranking_url: "https://openapi.rakuten.co.jp/ichibaranking/api/IchibaRanking/Ranking/20220601"
+  search_url: "https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20220601"
+  interval_sec: 1.6   # 429対策で1.5秒以上あける
+
+# 扱うジャンル（楽天のジャンルID）
+genres:
+  - id: 100227
+    slug: food
+    name: "食品"
+  - id: 551167
+    slug: sweets
+    name: "スイーツ・お菓子"
+  - id: 100939
+    slug: beauty
+    name: "美容・コスメ"
+  - id: 215783
+    slug: daily
+    name: "日用品・ストック"
+  - id: 100316
+    slug: drink
+    name: "水・ソフトドリンク"
+
+picks:
+  high_rate_min: 8.0       # 高料率ピックアップの下限（%）
+  review_min: 4.0          # レビュー平均の下限
+  pokkiri_max_price: 1100  # 「1000円ポッキリ」扱いの上限価格
+  per_genre_search: 30     # 高料率探索で各ジャンルから見る件数
