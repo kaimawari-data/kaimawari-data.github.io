@@ -130,7 +130,7 @@ MACROS = """{% macro card(it) %}<div class="card">
 <a class="btn" href="{{ it.affiliateUrl or it.itemUrl }}" rel="sponsored nofollow noopener" target="_blank">楽天で見る</a></div>{% endmacro %}"""
 
 INDEX = MACROS + """{% extends "base" %}{% block body %}
-<p class="note">楽天市場の5ジャンルのランキングを毎日記録しています。お買い物マラソンやスーパーSALEの前に、「今いくらか」「最近順位を上げているのはどれか」を確認するのに使えます。</p>
+<p class="note">楽天市場の{{ genres|length }}ジャンルのランキングを毎日記録しています。お買い物マラソンやスーパーSALEの前に、「今いくらか」「最近順位を上げているのはどれか」を確認するのに使えます。</p>
 <h2>順位が急上昇した商品</h2><p class="note">前日から10位以上順位を上げた商品</p>
 <div class="cards">{% for it in risers %}{{ card(it) }}{% else %}<p class="note">本日は該当なし</p>{% endfor %}</div>
 <h2>この30日で一番安い商品</h2><p class="note">ランキング入りしている商品のうち、記録期間中の最安値になっているもの</p>
