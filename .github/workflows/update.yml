@@ -2,6 +2,7 @@ name: daily-update
 on:
   schedule:
     - cron: "17 21 * * *"   # 毎日 6:17 JST
+    - cron: "47 10 * * *"   # 毎日 19:47 JST（セール開始20時の直前）
   workflow_dispatch: {}
 permissions:
   contents: write
