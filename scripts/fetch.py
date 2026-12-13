@@ -78,6 +78,13 @@ def fetch_real():
         out[g["slug"]] = {"ranking": ranking,
                           "high_rate": [slim(i) for i in hi],
                           "pokkiri": [slim(i) for i in pk]}
+    ladies = next((g["id"] for g in CFG["genres"] if g["slug"] == "ladies"), None)
+    out["_worries"] = {}
+    for w in CFG.get("worries", []) if ladies else []:
+        print("fetch worry", w["keyword"], flush=True)
+        items = call(api["search_url"], {"genreId": ladies, "keyword": w["keyword"],
+                                         "sort": "-reviewCount", "hits": 30, "hasReviewFlag": 1})
+        out["_worries"][w["slug"]] = [slim(i) for i in items]
     return out
 
 
@@ -110,6 +117,9 @@ def fetch_mock(days):
             hi = sorted(items, key=lambda x: -x["affiliateRate"])[:30]
             pk = [x for x in items if x["itemPrice"] <= 1100 and x["postageFlag"]]
             snap[slug] = {"ranking": rk, "high_rate": hi, "pokkiri": pk}
+        if "ladies" in base:
+            snap["_worries"] = {w["slug"]: sorted(base["ladies"], key=lambda x: -x["reviewCount"])[:20]
+                                for w in CFG.get("worries", [])}
         save(day, snap)
 
 
