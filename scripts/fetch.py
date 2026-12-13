@@ -78,13 +78,18 @@ def fetch_real():
         out[g["slug"]] = {"ranking": ranking,
                           "high_rate": [slim(i) for i in hi],
                           "pokkiri": [slim(i) for i in pk]}
-    ladies = next((g["id"] for g in CFG["genres"] if g["slug"] == "ladies"), None)
-    out["_worries"] = {}
-    for w in CFG.get("worries", []) if ladies else []:
-        print("fetch worry", w["keyword"], flush=True)
-        items = call(api["search_url"], {"genreId": ladies, "keyword": w["keyword"],
+    gid = {g["slug"]: g["id"] for g in CFG["genres"]}
+    out["_features"], out["_stock"] = {}, {}
+    for f in CFG.get("features", []):
+        print("fetch feature", f["keyword"], flush=True)
+        items = call(api["search_url"], {"genreId": gid[f["genre"]], "keyword": f["keyword"],
                                          "sort": "-reviewCount", "hits": 30, "hasReviewFlag": 1})
-        out["_worries"][w["slug"]] = [slim(i) for i in items]
+        out["_features"][f["slug"]] = [slim(i) for i in items]
+    for st in CFG.get("stock_list", []):
+        print("fetch stock", st["keyword"], flush=True)
+        items = call(api["search_url"], {"genreId": gid[st["genre"]], "keyword": st["keyword"],
+                                         "sort": "-reviewCount", "hits": 6, "hasReviewFlag": 1})
+        out["_stock"][st["slug"]] = [slim(i) for i in items]
     return out
 
 
@@ -117,9 +122,11 @@ def fetch_mock(days):
             hi = sorted(items, key=lambda x: -x["affiliateRate"])[:30]
             pk = [x for x in items if x["itemPrice"] <= 1100 and x["postageFlag"]]
             snap[slug] = {"ranking": rk, "high_rate": hi, "pokkiri": pk}
-        if "ladies" in base:
-            snap["_worries"] = {w["slug"]: sorted(base["ladies"], key=lambda x: -x["reviewCount"])[:20]
-                                for w in CFG.get("worries", [])}
+        any_items = [x for v in base.values() for x in v]
+        snap["_features"] = {f["slug"]: sorted(base.get(f["genre"], any_items), key=lambda x: -x["reviewCount"])[:20]
+                             for f in CFG.get("features", [])}
+        snap["_stock"] = {st["slug"]: sorted(base.get(st["genre"], any_items), key=lambda x: -x["reviewCount"])[:3]
+                          for st in CFG.get("stock_list", [])}
         save(day, snap)
 
 
