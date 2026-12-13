@@ -28,6 +28,9 @@ genres:
   - id: 100316
     slug: drink
     name: "水・ソフトドリンク"
+  - id: 100371
+    slug: ladies
+    name: "レディースファッション"
 
 picks:
   high_rate_min: 8.0       # 高料率ピックアップの下限（%）
