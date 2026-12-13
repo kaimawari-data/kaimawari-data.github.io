@@ -1,7 +1,7 @@
 # サイト全体の設定。ここを書き換えれば扱うジャンルや条件が変わります。
 site:
   title: "買いまわりデータ帳"
-  tagline: "楽天ランキングの順位と価格を毎日記録。セール前の下調べに。"
+  tagline: "忙しい家族の、ちょっといい暮らしは楽天で。ムダなく、センスよく。"
   # GitHub Pages のURL（GitHubユーザー名が決まったら書き換え）
   base_url: "https://kaimawari-data.github.io/"
 
@@ -31,21 +31,73 @@ genres:
   - id: 100371
     slug: ladies
     name: "レディースファッション"
+  - id: 100804
+    slug: interior
+    name: "インテリア・収納"
+  - id: 558944
+    slug: kitchen
+    name: "キッチン用品・食器"
 
-# ペルソナB：レディースファッションの悩み別ページ（キーワード検索）
-worries:
+# 特集ページ（キーワード検索）。group ごとにトップページでまとまって表示される
+features:
+  # 家族円満：家族の食卓
+  - slug: jitan
+    group: "家族の食卓"
+    genre: food
+    keyword: "時短 レンジ"
+    label: "時短ごはん"
+    lead: "レンジで温めるだけ、湯せんするだけ。忙しい日の夕食を助けてくれる時短ごはんを、レビュー件数の多い順に集めました。"
+  - slug: tairyo
+    group: "家族の食卓"
+    genre: food
+    keyword: "大容量 家族"
+    label: "家族のまとめ買い"
+    lead: "食べ盛りの家族にうれしい大容量パック。1回の買い物で長くもつ、まとめ買い向きの食品です。"
+  - slug: gohoubi
+    group: "家族の食卓"
+    genre: sweets
+    keyword: "ご褒美"
+    label: "ご褒美スイーツ"
+    lead: "がんばった自分や家族に。記念日やちょっとしたお祝いにも使える、評判のいいご褒美スイーツです。"
+  # おしゃれ：悩み別レディース服
   - slug: taikei
+    group: "悩み別レディース服"
+    genre: ladies
     keyword: "体型カバー"
-    label: "体型カバー"
+    label: "体型カバー服"
+    lead: "お店で試着する時間がなくても失敗しにくいように、サイズ感のレビューが多い体型カバー服を集めました。"
   - slug: ookii
+    group: "悩み別レディース服"
+    genre: ladies
     keyword: "大きいサイズ"
-    label: "大きいサイズ"
+    label: "大きいサイズ服"
+    lead: "大きいサイズでもきれいに見えるレディース服を、レビュー件数の多い順に並べています。"
   - slug: 40dai
+    group: "悩み別レディース服"
+    genre: ladies
     keyword: "40代"
-    label: "40代向け"
+    label: "40代向け服"
+    lead: "40代の大人がきれいめに着られる服を、レビュー件数の多い順に並べています。"
   - slug: 30dai
+    group: "悩み別レディース服"
+    genre: ladies
     keyword: "30代"
-    label: "30代向け"
+    label: "30代向け服"
+    lead: "30代のおしゃれと着回しを両立できる服を、レビュー件数の多い順に並べています。"
+
+# 便利：毎月のストックリスト（品目ごとの定番）
+stock_list:
+  - { slug: tp, label: "トイレットペーパー", genre: daily, keyword: "トイレットペーパー まとめ買い", cycle: 30 }
+  - { slug: tissue, label: "ティッシュ", genre: daily, keyword: "ティッシュ まとめ買い", cycle: 30 }
+  - { slug: sentaku, label: "洗濯洗剤", genre: daily, keyword: "洗濯洗剤 詰め替え", cycle: 45 }
+  - { slug: shokki, label: "食器用洗剤", genre: daily, keyword: "食器用洗剤 詰め替え", cycle: 45 }
+  - { slug: water, label: "水・お茶", genre: drink, keyword: "水 2L 箱", cycle: 14 }
+  - { slug: rice, label: "お米", genre: food, keyword: "米 10kg", cycle: 30 }
+
+# ハイセンス：センスのいい暮らし雑貨の基準
+zakka:
+  genres: [interior, kitchen]
+  review_min: 4.5
 
 # ペルソナA：「あと1店舗」ページで日持ちしない食品を外す語
 perishable_words: ["冷凍", "冷蔵", "クール便", "要冷蔵", "生鮮", "刺身", "生食", "鮮魚", "精肉"]
